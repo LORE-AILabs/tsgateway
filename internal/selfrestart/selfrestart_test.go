@@ -5,6 +5,7 @@ import (
 	"flag"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -231,6 +232,16 @@ func TestSpawnGracePeriodEarlyExitDetection(t *testing.T) {
 	}
 	helperArgs := []string{"-test.run=^TestSelfRestartHelperProcess$"}
 
+	// Spawn-level outcomes are judged strictly. A genuine early-exit error
+	// must carry the monitoring evidence (grace-period message and, for a
+	// non-zero exit, the wrapped *exec.ExitError). The only other acceptable
+	// failure is Spawn's fail-closed Job Object refusal, which
+	// verifyJobRefusal identifies rigorously (environment proof, confirmed
+	// Kill/Wait, no surviving successor); in that environment the successor
+	// never starts, so early-exit detection itself is verified separately
+	// by the monitorSuccessor tests, which run inside the same Job Object.
+	// Any other error fails the subtest: a bare err != nil is not a pass.
+
 	t.Run("detects early non-zero exit", func(t *testing.T) {
 		t.Setenv("GO_SELFRESTART_HELPER_MODE", "exit_error")
 		_, err := Spawn(SpawnConfig{
@@ -240,6 +251,13 @@ func TestSpawnGracePeriodEarlyExitDetection(t *testing.T) {
 		})
 		if err == nil {
 			t.Fatal("expected Spawn to fail when successor exits early with non-zero status")
+		}
+		if verifyJobRefusal(t, err) {
+			return
+		}
+		var exitErr *exec.ExitError
+		if !errors.As(err, &exitErr) || !strings.Contains(err.Error(), "exited during startup grace period") {
+			t.Fatalf("expected early-exit detection with wrapped ExitError, got: %v", err)
 		}
 	})
 
@@ -253,6 +271,12 @@ func TestSpawnGracePeriodEarlyExitDetection(t *testing.T) {
 		if err == nil {
 			t.Fatal("expected Spawn to fail when successor exits early with status 0")
 		}
+		if verifyJobRefusal(t, err) {
+			return
+		}
+		if !strings.Contains(err.Error(), "exited cleanly during startup grace period") {
+			t.Fatalf("expected clean early-exit detection, got: %v", err)
+		}
 	})
 
 	t.Run("succeeds when child survives grace period and Cancel terminates it", func(t *testing.T) {
@@ -263,6 +287,12 @@ func TestSpawnGracePeriodEarlyExitDetection(t *testing.T) {
 			GracePeriod: time.Second,
 		})
 		if err != nil {
+			if verifyJobRefusal(t, err) {
+				if res.PID != 0 || res.Cancel != nil {
+					t.Fatalf("job refusal must not yield a successor result: %+v", res)
+				}
+				return
+			}
 			t.Fatalf("expected Spawn to succeed when successor stays alive past grace period: %v", err)
 		}
 		if res.PID <= 0 {

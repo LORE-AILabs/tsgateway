@@ -81,29 +81,77 @@ func TestTempScriptProtectionWindows(t *testing.T) {
 	}
 }
 
+// scriptFileIDOf returns the verified file identity of an existing file,
+// using the same checks production applies to temporary scripts.
+func scriptFileIDOf(t *testing.T, path string) fileIdentity {
+	t.Helper()
+	ptr, err := windows.UTF16PtrFromString(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	h, err := windows.CreateFile(ptr, windows.FILE_READ_ATTRIBUTES,
+		windows.FILE_SHARE_READ|windows.FILE_SHARE_WRITE|windows.FILE_SHARE_DELETE,
+		nil, windows.OPEN_EXISTING, windows.FILE_FLAG_OPEN_REPARSE_POINT, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer windows.CloseHandle(h)
+	id, err := scriptFileIdentity(h)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return id
+}
+
 func TestTempScriptReplacementWindows(t *testing.T) {
-	const script = "exit 0"
-	s := newTestScript(t, t.TempDir(), script)
-	defer windows.CloseHandle(s.dir)
-	// Simulate replacement between releasing the reader and acquiring DELETE.
-	if err := s.file.Close(); err != nil {
+	// The behavior under test is identity verification: openVerified and
+	// remove must refuse a file whose identity differs from the recorded
+	// one, for that reason, and must leave the replacement untouched.
+	// Build the replaced state in a separate, unprotected directory with
+	// an independent fixture. Simulating the replacement inside the
+	// protected scripts directory conflates fixture setup with the
+	// protection itself — the directory handle held by the fixture
+	// (FILE_SHARE_READ only) can block the setup rename before identity
+	// verification is even reached. The protected directory's locking
+	// behavior is covered separately by TestTempScriptProtectionWindows.
+	dir := t.TempDir()
+	path := filepath.Join(dir, "exec-fixture.ps1")
+	original := formatPowerShellScriptFile("exit 0" + powerShellEpilogue)
+	if err := os.WriteFile(path, original, 0600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(s.path, s.path+".original"); err != nil {
+	origID := scriptFileIDOf(t, path)
+
+	// Simulate replacement: move the original aside and write a new file
+	// at the same path.
+	if err := os.Rename(path, path+".original"); err != nil {
 		t.Fatal(err)
 	}
-	replacement := formatPowerShellScriptFile(script + powerShellEpilogue)
-	if err := os.WriteFile(s.path, replacement, 0600); err != nil {
+	replacement := formatPowerShellScriptFile("exit 9" + powerShellEpilogue)
+	if err := os.WriteFile(path, replacement, 0600); err != nil {
 		t.Fatal(err)
 	}
+	// The fixture is only meaningful if the replacement really carries a
+	// different file identity; confirm that explicitly so the refusals
+	// below are attributable to the identity mismatch itself, not to
+	// sharing or protection side effects.
+	if replID := scriptFileIDOf(t, path); replID == origID {
+		t.Fatal("fixture invalid: replacement has the same file identity as the original")
+	}
+
+	s := &tempScriptFile{path: path, id: origID}
 	if h, err := s.openVerified(windows.GENERIC_READ, windows.FILE_SHARE_READ); err == nil {
 		windows.CloseHandle(h)
 		t.Fatal("accepted replacement for execution")
+	} else if !strings.Contains(err.Error(), "temporary script identity changed") {
+		t.Fatalf("openVerified refused for an unexpected reason: %v", err)
 	}
 	if err := s.remove(); err == nil {
 		t.Fatal("accepted replacement for deletion")
+	} else if !strings.Contains(err.Error(), "temporary script identity changed") {
+		t.Fatalf("remove refused for an unexpected reason: %v", err)
 	}
-	if got, err := os.ReadFile(s.path); err != nil || !bytes.Equal(got, replacement) {
+	if got, err := os.ReadFile(path); err != nil || !bytes.Equal(got, replacement) {
 		t.Fatalf("replacement changed: %q, %v", got, err)
 	}
 }
