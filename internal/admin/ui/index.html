@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>tsgateway — ローカル管理コンソール</title>
+  <meta name="description" content="tsgateway ローカル専用管理コンソール（Tailnet 非公開）">
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <main id="lockedScreen" class="main-content">
+    <h1>tsgateway</h1>
+    <p id="lockedStatus" role="status">トレイアイコンから「管理画面を開く」を実行してください。</p>
+    <button id="btnRetryLogout" class="btn hidden">ログアウトを再試行</button>
+  </main>
+  <div id="adminConsole" class="app-shell hidden" inert>
+    <aside class="sidebar" aria-label="メインナビゲーション">
+      <div class="brand-lockup">
+        <div class="brand-mark" aria-hidden="true">
+          <svg class="icon" viewBox="0 0 24 24">
+            <path d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z"/>
+            <path d="M9.5 12.2l1.8 1.8 3.6-3.8"/>
+          </svg>
+          <span id="globalDot" class="status-dot"></span>
+        </div>
+        <div class="brand-text">
+          <h1>tsgateway</h1>
+          <p class="brand-sub">ローカル専用 <span id="verTag" class="mono"></span></p>
+        </div>
+      </div>
+
+      <nav class="nav-group">
+        <div class="nav-label">コンソール</div>
+        <button class="nav-item active" data-tab="dashboard" id="navDashboard">
+          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+          <span>概要</span>
+          <span id="navBadgeDashboard" class="nav-pill hidden"></span>
+        </button>
+        <button class="nav-item" data-tab="shell" id="navShell">
+          <svg class="icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+          <span>ローカルシェル</span>
+          <span id="navBadgeShell" class="nav-pill hidden"></span>
+        </button>
+        <button class="nav-item" data-tab="tokens" id="navTokens">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M17 6l3 3"/><path d="M14.5 8.5l2.5 2.5"/></svg>
+          <span>トークン・権限</span>
+          <span id="navBadgeTokens" class="nav-pill hidden"></span>
+        </button>
+        <button class="nav-item" data-tab="audit" id="navAudit">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+          <span>監査ログ</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="host-card">
+          <div class="host-card-title">ホスト環境</div>
+          <div id="hostMeta">読込中…</div>
+        </div>
+        <div class="sidebar-util-row">
+          <label class="toggle-label" id="autostartWrap">
+            <input type="checkbox" id="chkAutostart">
+            <span>自動起動</span>
+          </label>
+        </div>
+        <div class="sidebar-util-col" id="startupWrap">
+          <label class="toggle-label">
+            <input type="checkbox" id="chkAutoShell" disabled>
+            <span>起動時に /shell を自動で有効化</span>
+          </label>
+          <label class="toggle-label">
+            <input type="checkbox" id="chkAutoManage" disabled>
+            <span>起動時に /manage を自動で有効化</span>
+          </label>
+          <p class="startup-warn" id="startupStatus" role="status"></p>
+          <p class="startup-warn">警告：有効にすると「再起動で全てOFFに戻る」安全策が外れ、再起動のたびに承認なしで有効化されます。検証に失敗した場合はONになりません。</p>
+        </div>
+        <button id="btnPanic" class="panic-btn">
+          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+          <span>全緊急停止 (Panic OFF)</span>
+        </button>
+        <button id="btnLogout" class="btn sm">ログアウト</button>
+      </div>
+    </aside>
+
+    <div class="workspace">
+      <div id="shellLiveStrip" class="shell-live-strip hidden">
+        <div class="shell-live-info">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span id="shellLiveText">ローカル PC シェル (/shell) が稼働中です</span>
+        </div>
+        <div class="btn-row">
+          <button id="btnStripOpenShell" class="btn sm">ログ・状態を見る</button>
+          <button id="btnStripStopShell" class="btn sm danger">OFF にして全停止を要求</button>
+        </div>
+      </div>
+
+      <div id="alertBanner" class="alert-strip hidden"></div>
+
+      <main class="main-content">
+        <!-- ==================== TAB 1: OVERVIEW ==================== -->
+        <section id="tab-dashboard" class="panel active">
+          <div class="page-header">
+            <div>
+              <h2>ゲートウェイ概要</h2>
+              <p class="page-desc">承認ゲート・ローカルシェルの稼働状況を一括管理します（Tailnet からはアクセス不可）。</p>
+            </div>
+          </div>
+
+          <div id="pendingShellCard" class="pending-card shell-pending hidden"></div>
+          <div id="pendingManageCard" class="pending-card hidden"></div>
+
+          <div class="grid-2">
+            <!-- /manage Gate Card -->
+            <div class="card" id="remoteConfigCard">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">
+                    <span>Muse 設定登録受付</span>
+                    <code>/manage</code>
+                    <span id="remoteBadge" class="badge">OFF</span>
+                  </h3>
+                  <p class="card-sub" id="remoteMeta">起動時は常に OFF。ローカル操作または iPhone 承認で ON になり、明示停止まで有効です。</p>
+                </div>
+              </div>
+              <div class="readiness-row" id="manageReadiness"></div>
+              <div class="btn-row mt-md">
+                <button id="btnToggleRemote" class="btn">設定受付を ON にする</button>
+                <button id="btnJumpManageToken" class="btn ghost sm hidden">iPhone 承認用トークンを発行</button>
+              </div>
+            </div>
+
+            <!-- /shell Gate Card -->
+            <div class="card" id="shellStatusCard">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">
+                    <span>ローカル PC シェル</span>
+                    <code>/shell</code>
+                    <span id="shellBadge" class="badge">OFF</span>
+                  </h3>
+                  <p class="card-sub" id="shellMeta">専用標準ユーザー限定・全文 Transcript 必須・ON 中はトレイ赤表示。</p>
+                </div>
+              </div>
+              <div class="readiness-row" id="shellReadiness"></div>
+              <div id="shellDashboardHint" class="callout warn hidden"></div>
+              <div class="btn-row mt-md">
+                <button id="btnToggleShell" class="btn">シェルを ON にする</button>
+                <button id="btnOpenShellSetup" class="btn primary hidden">シェル設定を開く</button>
+                <button id="btnKillAllShell" class="btn danger hidden">全プロセス Kill</button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 2: LOCAL SHELL ==================== -->
+        <section id="tab-shell" class="panel">
+          <div class="page-header">
+            <div>
+              <h2>ローカルシェル (<code>/shell</code>) セットアップ &amp; 監視</h2>
+              <p class="page-desc">Step 1〜4 を上から順に進めるだけで安全に利用開始できます（<code>/manage</code> からは一切参照・変更不可）。</p>
+            </div>
+            <div class="btn-row">
+              <button id="btnRefreshShell" class="btn">状態を更新</button>
+              <button id="btnShellTabToggle" class="btn">シェルを ON にする</button>
+            </div>
+          </div>
+
+          <!-- 4-Step Progress Stepper -->
+          <div class="stepper" id="shellStepper">
+            <div class="step-chip" id="stepChip1">
+              <div class="step-num" id="stepNum1">1</div>
+              <div>
+                <div class="step-title">標準ユーザー &amp; フォルダ</div>
+                <div class="step-state" id="stepState1">未設定</div>
+              </div>
+            </div>
+            <div class="step-chip" id="stepChip2">
+              <div class="step-num" id="stepNum2">2</div>
+              <div>
+                <div class="step-title">Windows 資格情報 &amp; 検証</div>
+                <div class="step-state" id="stepState2">未登録</div>
+              </div>
+            </div>
+            <div class="step-chip" id="stepChip3">
+              <div class="step-num" id="stepNum3">3</div>
+              <div>
+                <div class="step-title">機能オプトイン有効化</div>
+                <div class="step-state" id="stepState3">OFF (既定)</div>
+              </div>
+            </div>
+            <div class="step-chip" id="stepChip4">
+              <div class="step-num" id="stepNum4">4</div>
+              <div>
+                <div class="step-title">Muse / iPhone トークン</div>
+                <div class="step-state" id="stepState4">未発行</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="split-wide">
+            <!-- Left Column: Guided 4-Step Setup -->
+            <div class="stack">
+              <!-- STEP 1 -->
+              <div class="card">
+                <div class="step-card-header">
+                  <div class="step-kicker">
+                    <span class="step-tag">Step 1</span>
+                    <h3 class="card-title">実行アカウント・作業ディレクトリ</h3>
+                  </div>
+                  <span id="shellFormDirtyBadge" class="badge amber hidden">未保存の変更あり</span>
+                </div>
+                <p class="card-sub">Administrators 非所属かつ Gateway 実行ユーザーとは別の専用標準 Windows アカウントを指定します。</p>
+                <div class="form-grid mt-md">
+                  <label class="field">実行ユーザー（専用標準ユーザー）
+                    <input id="sRunAs" type="text" placeholder="例: .\muse-shell">
+                  </label>
+                  <label class="field">PowerShell バイナリ
+                    <select id="sBinary">
+                      <option value="powershell.exe">powershell.exe (Windows PowerShell)</option>
+                      <option value="pwsh.exe">pwsh.exe (PowerShell 7)</option>
+                    </select>
+                  </label>
+                  <label class="field full">作業ディレクトリ（ローカル NTFS の絶対パス）
+                    <input id="sWorkDir" type="text" placeholder="例: C:\Users\muse-shell\Workspace">
+                  </label>
+                  <label class="field">作業ディレクトリの ACL ポリシー
+                    <select id="sWorkDirPolicy">
+                      <option value="report">report（診断のみ・既定）</option>
+                      <option value="enforce">enforce（ACL を検証して拒否）</option>
+                    </select>
+                  </label>
+                </div>
+
+                <details class="advanced-box">
+                  <summary>詳細オプション（資格情報ターゲット・タイムアウト・上限・保持日数）</summary>
+                  <div class="form-grid">
+                    <label class="field">資格情報ターゲット名
+                      <input id="sCredTarget" type="text" placeholder="tsgateway:ShellUser">
+                    </label>
+                    <label class="field">単発コマンドタイムアウト (秒)
+                      <input id="sCmdTimeout" type="number" min="5" max="600" value="60">
+                    </label>
+                    <label class="field">常駐プロセス上限 (検証エンジン等)
+                      <input id="sMaxBg" type="number" min="1" max="16" value="8">
+                    </label>
+                    <label class="field">未承認リクエスト失効 (分)
+                      <input id="sReqTTL" type="number" min="1" max="30" value="15">
+                    </label>
+                    <label class="field">Transcript 保持日数
+                      <input id="sRetention" type="number" min="1" max="3650" value="90">
+                    </label>
+                  </div>
+                </details>
+
+                <div class="btn-row mt-md">
+                  <button id="btnSaveShellCfg" class="btn primary">Step 1 の基本設定を保存</button>
+                </div>
+              </div>
+
+              <!-- STEP 2 -->
+              <div class="card">
+                <div class="step-card-header">
+                  <div class="step-kicker">
+                    <span class="step-tag">Step 2</span>
+                    <h3 class="card-title">Windows 資格情報登録 &amp; 標準ユーザー検証</h3>
+                  </div>
+                  <span id="sCredBadge" class="badge">確認中</span>
+                </div>
+                <p class="card-sub" id="sCredStatus">Windows 資格情報マネージャーへ登録します（設定ファイルへの平文保存は行いません）。</p>
+                <div class="form-grid mt-md">
+                  <label class="field">専用ユーザー名（空欄なら Step 1 を使用）
+                    <input id="sCredUser" type="text" placeholder="例: .\muse-shell">
+                  </label>
+                  <label class="field">パスワード
+                    <input id="sCredPass" type="password" autocomplete="new-password" placeholder="専用標準ユーザーのパスワード">
+                  </label>
+                </div>
+                <div class="btn-row mt-md">
+                  <button id="btnSaveShellCred" class="btn primary">資格情報を登録して検証</button>
+                  <button id="btnVerifyShellUser" class="btn">標準ユーザーを再検証</button>
+                  <button id="btnDelShellCred" class="btn ghost">資格情報を削除</button>
+                </div>
+                <div id="shellVerifyBox" class="hidden"></div>
+                <pre id="shellWorkDirStatus" class="callout hidden"></pre>
+                <button id="btnReenrollShellWorkDir" class="btn">作業ディレクトリを再登録</button>
+                <div id="shellNextOptInCallout" class="callout warn hidden"></div>
+              </div>
+
+              <!-- STEP 3 -->
+              <div class="card">
+                <div class="step-card-header">
+                  <div class="step-kicker">
+                    <span class="step-tag">Step 3</span>
+                    <h3 class="card-title"><code>/shell</code> 機能の明示オプトイン</h3>
+                  </div>
+                  <span id="sOptInBadge" class="badge">OFF</span>
+                </div>
+                <div id="optInPanel" class="optin-panel">
+                  <div>
+                    <strong id="optInTitle">現在は無効（既定 OFF）</strong>
+                    <div class="muted mt-sm" id="optInDesc">このオプトインを ON にすると、ダッシュボードからの ON/OFF および iPhone 直接承認で <code>/shell</code> を使えるようになります（保存ボタン不要・即時反映）。</div>
+                  </div>
+                  <button id="btnToggleOptIn" class="btn primary">オプトインを有効にする</button>
+                </div>
+              </div>
+
+              <!-- STEP 4 -->
+              <div class="card">
+                <div class="step-card-header">
+                  <div class="step-kicker">
+                    <span class="step-tag">Step 4</span>
+                    <h3 class="card-title">専用トークン発行（Muse / iPhone 分離）</h3>
+                  </div>
+                </div>
+                <p class="card-sub">マスタートークンは <code>/shell</code> を一切継承しません。Muse には <code>shell</code> 専用トークンを発行して渡してください。</p>
+                <div class="stack-sm mt-md">
+                  <div class="list-row">
+                    <div class="list-row-main">
+                      <div class="list-row-title">
+                        <span>Muse <code>/shell</code> 実行専用トークン</span>
+                        <code>shell</code>
+                        <span id="shellExecTokBadge" class="badge amber">未発行</span>
+                      </div>
+                      <div class="list-row-meta">Muse へ渡す実行専用トークン（承認権限はありません）。未発行だと Muse から「シェル用トークンがない」と応答されます。</div>
+                    </div>
+                    <button id="btnIssueShellExecInline" class="btn primary sm">発行して表示</button>
+                  </div>
+
+                  <div class="list-row">
+                    <div class="list-row-main">
+                      <div class="list-row-title">
+                        <span>iPhone <code>/shell</code> 承認専用トークン</span>
+                        <code>approve:shell</code>
+                        <span id="shellAppTokBadge" class="badge">未発行</span>
+                      </div>
+                      <div class="list-row-meta">iPhone ショートカット（Face ID 保護下）のみに保管。Muse には絶対に渡さないでください。</div>
+                    </div>
+                    <button id="btnIssueShellApproverInline" class="btn danger sm">発行して表示</button>
+                  </div>
+                </div>
+                <div id="shellTokenReveal" class="token-reveal hidden"></div>
+              </div>
+            </div>
+
+            <!-- Right Column: Runtime Processes & Full-Text Transcripts -->
+            <div class="stack">
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h3 class="card-title">稼働中・常駐プロセス</h3>
+                    <p class="card-sub">iPhone の <code>disable</code> または Panic OFF でゲートを閉じ、ジョブと転送の停止を要求します。応答・通知で停止を確認してください。</p>
+                  </div>
+                  <button id="btnKillAllShellTab" class="btn danger sm">すべて Kill</button>
+                </div>
+                <div id="shellProcList" class="stack-sm mt-md"></div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <div>
+                    <h3 class="card-title">全文 Transcript 監査ログ（Fail-Closed）</h3>
+                    <p class="card-sub">保存先（Gateway ユーザー限定 DACL）: <code id="sTranscriptDir"></code></p>
+                  </div>
+                </div>
+                <div class="mt-md">
+                  <input id="shellTranscriptFilter" type="search" placeholder="コマンド内容・ID・終了コードで絞り込み…">
+                </div>
+                <div id="shellTranscriptList" class="stack-sm mt-md"></div>
+
+                <div id="shellTranscriptDetail" class="transcript-viewer hidden">
+                  <div class="card-head">
+                    <h4 class="card-title">Transcript 全文詳細</h4>
+                    <button id="btnCloseTranscript" class="btn sm ghost">閉じる</button>
+                  </div>
+                  <div class="muted mt-sm" id="stMeta"></div>
+                  <div class="viewer-label">
+                    <span>実行コマンド全文</span>
+                    <button id="btnCopyStScript" class="btn sm ghost">コピー</button>
+                  </div>
+                  <pre class="pre-box" id="stScript"></pre>
+                  <div class="viewer-label">
+                    <span>stdout</span>
+                    <button id="btnCopyStStdout" class="btn sm ghost">コピー</button>
+                  </div>
+                  <pre class="pre-box" id="stStdout"></pre>
+                  <div class="viewer-label">
+                    <span>stderr</span>
+                  </div>
+                  <pre class="pre-box" id="stStderr"></pre>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 3: TOKENS ==================== -->
+        <section id="tab-tokens" class="panel">
+          <div class="page-header">
+            <div>
+              <h2>トークン・権限管理</h2>
+              <p class="page-desc">役割ごとにトークンを分離発行します。スコープ付きトークンは SHA-256 ハッシュのみ保存され、平文は発行時の 1 回だけ表示されます。</p>
+            </div>
+          </div>
+
+          <div class="stack">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">マスタートークン（通常 API・既存 Muse 互換）</h3>
+                  <p class="card-sub">保存先: <code id="masterPath"></code> — <code>approve:manage</code>・<code>approve:shell</code>・<code>shell</code> は一切継承しません（必ず 403 拒否）。</p>
+                </div>
+              </div>
+              <div id="masterRecoveryWarning" class="callout warn hidden" role="alert">DPAPI データが不正なため、元ファイルを退避しマスタートークンを再発行しました。旧トークンは無効です。再発行した平文は保存されていません。「再生成」で新しいトークンをコピーし、利用するアプリの設定を更新してください。</div>
+              <div class="token-copy-row mt-md">
+                <input id="masterTokenVal" type="password" readonly class="mono">
+                <button id="btnToggleMaster" class="btn">表示</button>
+                <button id="btnCopyMaster" class="btn primary">コピー</button>
+                <button id="btnRotateMaster" class="btn danger">再生成</button>
+              </div>
+            </div>
+
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <h3 class="card-title">分離トークン・クイック発行（iPhone / Muse 専用）</h3>
+                  <p class="card-sub">用途ごとの専用トークンをワンクリックで発行し、そのままコピーできます。</p>
+                </div>
+              </div>
+
+              <div class="token-role-grid">
+                <div class="token-role-card">
+                  <div>
+                    <div class="card-head">
+                      <div class="token-role-title">iPhone /manage 承認用</div>
+                      <span id="tokStatManageApp" class="badge">確認中</span>
+                    </div>
+                    <div class="token-role-desc">スコープ: <code>approve:manage</code>（単一専用）<br>iPhone ショートカット 1 に保管。Muse には渡さないでください。</div>
+                  </div>
+                  <button id="btnIssueManageApprover" class="btn primary">発行する</button>
+                </div>
+
+                <div class="token-role-card">
+                  <div>
+                    <div class="card-head">
+                      <div class="token-role-title">Muse /shell 実行用</div>
+                      <span id="tokStatShellExec" class="badge">確認中</span>
+                    </div>
+                    <div class="token-role-desc">スコープ: <code>shell</code>（実行専用・承認不可）<br>OFF 後もジョブ ID で他の保持者の出力を取得できます。閲覧も止めるにはトークンの失効が必要です。</div>
+                  </div>
+                  <button id="btnIssueShellExec" class="btn primary">発行する</button>
+                </div>
+
+                <div class="token-role-card">
+                  <div>
+                    <div class="card-head">
+                      <div class="token-role-title">iPhone /shell 承認用</div>
+                      <span id="tokStatShellApp" class="badge">確認中</span>
+                    </div>
+                    <div class="token-role-desc">スコープ: <code>approve:shell</code>（単一専用）<br>Face ID 保護下の iPhone ショートカット 2 専用。Muse 厳禁。</div>
+                  </div>
+                  <button id="btnIssueShellApprover" class="btn danger">発行する</button>
+                </div>
+              </div>
+
+              <div id="newTokenReveal" class="token-reveal hidden"></div>
+            </div>
+
+            <div class="split-wide">
+              <div class="card">
+                <h3 class="card-title">カスタムスコープ発行</h3>
+                <p class="card-sub">用途ごとに権限を絞ったトークンを発行します。</p>
+                <div class="form-grid mt-md">
+                  <label class="field">ラベル
+                    <input id="tLabel" type="text" placeholder="例: muse-provision">
+                  </label>
+                  <label class="field">有効期限（時間・0で無期限）
+                    <input id="tHours" type="number" min="0" max="2562047" step="1" value="24" required>
+                  </label>
+                  <label class="field full">許可スコープ（カンマ区切り）
+                    <input id="tScopes" type="text" placeholder="provision">
+                  </label>
+                </div>
+                <p class="muted mt-sm">利用可能: <code>provision</code>（<code>/manage</code> および <code>/manage/restart</code>）, <code>restart</code>（旧 <code>/system/restart</code> 互換用）, <code>shell</code>, <code>approve:manage</code>, <code>approve:shell</code>, <code>*</code>（管理申請・状態照会・通常管理が可能。承認・再起動・プロセス情報照会・シェルは不可）</p>
+                <div class="btn-row mt-md">
+                  <button id="btnCreateScoped" class="btn primary">カスタムトークンを発行</button>
+                </div>
+              </div>
+
+              <div class="card">
+                <div class="card-head">
+                  <h3 class="card-title">発行済みトークン一覧</h3>
+                  <button id="btnRefreshTokens" class="btn sm ghost">更新</button>
+                </div>
+                <div id="scopedList" class="stack-sm mt-md"></div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- ==================== TAB 4: AUDIT ==================== -->
+        <section id="tab-audit" class="panel">
+          <div class="page-header">
+            <div>
+              <h2>監査ログ</h2>
+              <p class="page-desc">API リクエスト・認証拒否・承認・ON/OFF・露出警告・<code>/shell</code> メタデータを記録します（プロンプト・トークン平文は非記録）。</p>
+            </div>
+            <div class="search-bar">
+              <input id="auditSearch" type="search" placeholder="サービス・パス・ユーザーで検索…">
+              <select id="auditKind">
+                <option value="">すべての種別</option>
+                <option value="shell">シェル実行 (/shell)</option>
+                <option value="lifecycle">ON/OFF・承認・停止</option>
+                <option value="auth_denied">認証失敗 (401/403)</option>
+                <option value="exposure">露出警告 (0.0.0.0)</option>
+                <option value="request">API リクエスト</option>
+                <option value="config">設定変更</option>
+                <option value="admin">管理操作</option>
+              </select>
+              <button id="btnRefreshAudit" class="btn">更新</button>
+            </div>
+          </div>
+          <div class="card">
+            <div class="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>時刻</th>
+                    <th>種別</th>
+                    <th>サービス</th>
+                    <th>操作 / パス</th>
+                    <th>状態</th>
+                    <th>トークン / ユーザー</th>
+                    <th>詳細</th>
+                  </tr>
+                </thead>
+                <tbody id="auditRows"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden" role="status" aria-live="polite"></div>
+  <script src="/app.js"></script>
+</body>
+</html>

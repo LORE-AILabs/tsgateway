@@ -1,0 +1,23 @@
+{
+  "port": 18789,
+  "security": {
+    "manage_request_ttl_minutes": 15,
+    "max_concurrent_http": 64,
+    "allowed_tailscale_users": [],
+    "approver_tailscale_users": []
+  },
+  "shell": {
+    "enabled": false,
+    "run_as_user": "",
+    "credential_target": "tsgateway:ShellUser",
+    "working_dir": "",
+    "workdir_policy": "report",
+    "shell_binary": "powershell.exe",
+    "request_ttl_minutes": 15,
+    "command_timeout_seconds": 60,
+    "max_background_processes": 8,
+    "max_output_bytes": 1048576,
+    "max_script_bytes": 65536,
+    "transcript_retention_days": 90
+  }
+}

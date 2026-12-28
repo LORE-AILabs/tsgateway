@@ -1,0 +1,13 @@
+dist/
+*.exe
+*.test
+*.out
+.env
+.env.*
+*.log*
+*.jsonl*
+*.tmp
+token
+tokens/
+tokens.json
+state/
