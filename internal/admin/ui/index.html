@@ -8,20 +8,27 @@
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
-  <main id="lockedScreen" class="main-content">
-    <h1>tsgateway</h1>
-    <p id="lockedStatus" role="status">トレイアイコンから「管理画面を開く」を実行してください。</p>
-    <button id="btnRetryLogout" class="btn hidden">ログアウトを再試行</button>
+  <main id="lockedScreen">
+    <div class="card">
+      <h1 class="brand-lockup">
+        <span class="brand-mark">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 15v2"/></svg>
+        </span>
+        tsgateway
+      </h1>
+      <p id="lockedStatus" role="status">トレイアイコンから「管理画面を開く」を実行してください。</p>
+      <button id="btnRetryLogout" class="btn danger hidden">ログアウトを再試行</button>
+    </div>
   </main>
   <div id="adminConsole" class="app-shell hidden" inert>
-    <aside class="sidebar" aria-label="メインナビゲーション">
+    <aside class="sidebar">
       <div class="brand-lockup">
-        <div class="brand-mark" aria-hidden="true">
-          <svg class="icon" viewBox="0 0 24 24">
+        <div class="brand-mark">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true">
             <path d="M12 3l8 4v6c0 5-3.5 7.5-8 8-4.5-.5-8-3-8-8V7l8-4z"/>
             <path d="M9.5 12.2l1.8 1.8 3.6-3.8"/>
           </svg>
-          <span id="globalDot" class="status-dot"></span>
+          <span id="globalDot" class="status-dot" role="img" aria-label="状態確認中"></span>
         </div>
         <div class="brand-text">
           <h1>tsgateway</h1>
@@ -29,25 +36,25 @@
         </div>
       </div>
 
-      <nav class="nav-group">
+      <nav class="nav-group" aria-label="メインナビゲーション">
         <div class="nav-label">コンソール</div>
-        <button class="nav-item active" data-tab="dashboard" id="navDashboard">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
+        <button class="nav-item active" data-tab="dashboard" id="navDashboard" aria-controls="tab-dashboard" aria-current="page">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>
           <span>概要</span>
           <span id="navBadgeDashboard" class="nav-pill hidden"></span>
         </button>
-        <button class="nav-item" data-tab="shell" id="navShell">
-          <svg class="icon" viewBox="0 0 24 24"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
+        <button class="nav-item" data-tab="shell" id="navShell" aria-controls="tab-shell">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><polyline points="4 17 10 11 4 5"/><line x1="12" y1="19" x2="20" y2="19"/></svg>
           <span>ローカルシェル</span>
           <span id="navBadgeShell" class="nav-pill hidden"></span>
         </button>
-        <button class="nav-item" data-tab="tokens" id="navTokens">
-          <svg class="icon" viewBox="0 0 24 24"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M17 6l3 3"/><path d="M14.5 8.5l2.5 2.5"/></svg>
+        <button class="nav-item" data-tab="tokens" id="navTokens" aria-controls="tab-tokens">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="7.5" cy="15.5" r="4.5"/><path d="M10.8 12.2L20 3"/><path d="M17 6l3 3"/><path d="M14.5 8.5l2.5 2.5"/></svg>
           <span>トークン・権限</span>
           <span id="navBadgeTokens" class="nav-pill hidden"></span>
         </button>
-        <button class="nav-item" data-tab="audit" id="navAudit">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
+        <button class="nav-item" data-tab="audit" id="navAudit" aria-controls="tab-audit">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="8" y1="13" x2="16" y2="13"/><line x1="8" y1="17" x2="13" y2="17"/></svg>
           <span>監査ログ</span>
         </button>
       </nav>
@@ -57,12 +64,10 @@
           <div class="host-card-title">ホスト環境</div>
           <div id="hostMeta">読込中…</div>
         </div>
-        <div class="sidebar-util-row">
-          <label class="toggle-label" id="autostartWrap">
-            <input type="checkbox" id="chkAutostart">
-            <span>自動起動</span>
-          </label>
-        </div>
+        <label class="toggle-label" id="autostartWrap">
+          <input type="checkbox" id="chkAutostart">
+          <span>自動起動</span>
+        </label>
         <div class="sidebar-util-col" id="startupWrap">
           <label class="toggle-label">
             <input type="checkbox" id="chkAutoShell" disabled>
@@ -73,20 +78,25 @@
             <span>起動時に /manage を自動で有効化</span>
           </label>
           <p class="startup-warn" id="startupStatus" role="status"></p>
-          <p class="startup-warn">警告：有効にすると「再起動で全てOFFに戻る」安全策が外れ、再起動のたびに承認なしで有効化されます。検証に失敗した場合はONになりません。</p>
+          <p class="startup-warn"><strong>警告：</strong>有効にすると「再起動で全てOFFに戻る」安全策が外れ、再起動のたびに承認なしで有効化されます。検証に失敗した場合はONになりません。</p>
         </div>
-        <button id="btnPanic" class="panic-btn">
-          <svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
+      </div>
+      <div class="sidebar-actions">
+        <button id="btnPanic" class="btn danger panic-btn">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>
           <span>全緊急停止 (Panic OFF)</span>
         </button>
-        <button id="btnLogout" class="btn sm">ログアウト</button>
+        <button id="btnLogout" class="btn ghost danger sm">
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M15 7l5 5-5 5M8 12h12"/></svg>
+          ログアウト
+        </button>
       </div>
     </aside>
 
     <div class="workspace">
       <div id="shellLiveStrip" class="shell-live-strip hidden">
         <div class="shell-live-info">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           <span id="shellLiveText">ローカル PC シェル (/shell) が稼働中です</span>
         </div>
         <div class="btn-row">
@@ -113,39 +123,37 @@
           <div class="grid-2">
             <!-- /manage Gate Card -->
             <div class="card" id="remoteConfigCard">
-              <div class="card-head">
-                <div>
-                  <h3 class="card-title">
-                    <span>Muse 設定登録受付</span>
-                    <code>/manage</code>
-                    <span id="remoteBadge" class="badge">OFF</span>
-                  </h3>
-                  <p class="card-sub" id="remoteMeta">起動時は常に OFF。ローカル操作または iPhone 承認で ON になり、明示停止まで有効です。</p>
-                </div>
+              <div class="gate-head">
+                <h3 class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h4m4 0h10M3 17h10m4 0h4"/><circle cx="9" cy="7" r="2.5"/><circle cx="15" cy="17" r="2.5"/></svg>
+                  <span>Muse 設定登録受付</span>
+                  <code>/manage</code>
+                </h3>
+                <span id="remoteBadge" class="badge">OFF</span>
               </div>
+              <p class="card-sub" id="remoteMeta">起動時は常に OFF。ローカル操作または iPhone 承認で ON になり、明示停止まで有効です。</p>
               <div class="readiness-row" id="manageReadiness"></div>
-              <div class="btn-row mt-md">
-                <button id="btnToggleRemote" class="btn">設定受付を ON にする</button>
+              <div class="btn-row">
+                <button id="btnToggleRemote" class="btn primary">設定受付を ON にする</button>
                 <button id="btnJumpManageToken" class="btn ghost sm hidden">iPhone 承認用トークンを発行</button>
               </div>
             </div>
 
             <!-- /shell Gate Card -->
             <div class="card" id="shellStatusCard">
-              <div class="card-head">
-                <div>
-                  <h3 class="card-title">
-                    <span>ローカル PC シェル</span>
-                    <code>/shell</code>
-                    <span id="shellBadge" class="badge">OFF</span>
-                  </h3>
-                  <p class="card-sub" id="shellMeta">専用標準ユーザー限定・全文 Transcript 必須・ON 中はトレイ赤表示。</p>
-                </div>
+              <div class="gate-head">
+                <h3 class="card-title">
+                  <svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 5 6 6-6 6m8 2h8"/></svg>
+                  <span>ローカル PC シェル</span>
+                  <code>/shell</code>
+                </h3>
+                <span id="shellBadge" class="badge">OFF</span>
               </div>
+              <p class="card-sub" id="shellMeta">専用標準ユーザー限定・全文 Transcript 必須・ON 中はトレイ赤表示。</p>
               <div class="readiness-row" id="shellReadiness"></div>
               <div id="shellDashboardHint" class="callout warn hidden"></div>
-              <div class="btn-row mt-md">
-                <button id="btnToggleShell" class="btn">シェルを ON にする</button>
+              <div class="btn-row">
+                <button id="btnToggleShell" class="btn primary">シェルを ON にする</button>
                 <button id="btnOpenShellSetup" class="btn primary hidden">シェル設定を開く</button>
                 <button id="btnKillAllShell" class="btn danger hidden">全プロセス Kill</button>
               </div>
@@ -234,21 +242,22 @@
 
                 <details class="advanced-box">
                   <summary>詳細オプション（資格情報ターゲット・タイムアウト・上限・保持日数）</summary>
+                  <p class="muted">以下の数値項目は 0 を指定すると既定値が適用されます。</p>
                   <div class="form-grid">
                     <label class="field">資格情報ターゲット名
                       <input id="sCredTarget" type="text" placeholder="tsgateway:ShellUser">
                     </label>
                     <label class="field">単発コマンドタイムアウト (秒)
-                      <input id="sCmdTimeout" type="number" min="5" max="600" value="60">
+                      <input id="sCmdTimeout" type="number" min="0" max="600" value="60">
                     </label>
                     <label class="field">常駐プロセス上限 (検証エンジン等)
-                      <input id="sMaxBg" type="number" min="1" max="16" value="8">
+                      <input id="sMaxBg" type="number" min="0" max="16" value="8">
                     </label>
                     <label class="field">未承認リクエスト失効 (分)
-                      <input id="sReqTTL" type="number" min="1" max="30" value="15">
+                      <input id="sReqTTL" type="number" min="0" max="30" value="15">
                     </label>
                     <label class="field">Transcript 保持日数
-                      <input id="sRetention" type="number" min="1" max="3650" value="90">
+                      <input id="sRetention" type="number" min="0" max="3650" value="90">
                     </label>
                   </div>
                 </details>
@@ -279,7 +288,7 @@
                 <div class="btn-row mt-md">
                   <button id="btnSaveShellCred" class="btn primary">資格情報を登録して検証</button>
                   <button id="btnVerifyShellUser" class="btn">標準ユーザーを再検証</button>
-                  <button id="btnDelShellCred" class="btn ghost">資格情報を削除</button>
+                  <button id="btnDelShellCred" class="btn ghost danger">資格情報を削除</button>
                 </div>
                 <div id="shellVerifyBox" class="hidden"></div>
                 <pre id="shellWorkDirStatus" class="callout hidden"></pre>
@@ -364,7 +373,7 @@
                   </div>
                 </div>
                 <div class="mt-md">
-                  <input id="shellTranscriptFilter" type="search" placeholder="コマンド内容・ID・終了コードで絞り込み…">
+                  <input id="shellTranscriptFilter" type="search" aria-label="Transcript を絞り込み" placeholder="コマンド内容・ID・終了コードで絞り込み…">
                 </div>
                 <div id="shellTranscriptList" class="stack-sm mt-md"></div>
 
@@ -413,7 +422,7 @@
               </div>
               <div id="masterRecoveryWarning" class="callout warn hidden" role="alert">DPAPI データが不正なため、元ファイルを退避しマスタートークンを再発行しました。旧トークンは無効です。再発行した平文は保存されていません。「再生成」で新しいトークンをコピーし、利用するアプリの設定を更新してください。</div>
               <div class="token-copy-row mt-md">
-                <input id="masterTokenVal" type="password" readonly class="mono">
+                <input id="masterTokenVal" type="password" readonly class="mono" aria-label="マスタートークン">
                 <button id="btnToggleMaster" class="btn">表示</button>
                 <button id="btnCopyMaster" class="btn primary">コピー</button>
                 <button id="btnRotateMaster" class="btn danger">再生成</button>
@@ -506,8 +515,8 @@
               <p class="page-desc">API リクエスト・認証拒否・承認・ON/OFF・露出警告・<code>/shell</code> メタデータを記録します（プロンプト・トークン平文は非記録）。</p>
             </div>
             <div class="search-bar">
-              <input id="auditSearch" type="search" placeholder="サービス・パス・ユーザーで検索…">
-              <select id="auditKind">
+              <input id="auditSearch" type="search" aria-label="監査ログを検索" placeholder="サービス・パス・ユーザーで検索…">
+              <select id="auditKind" aria-label="監査ログの種別">
                 <option value="">すべての種別</option>
                 <option value="shell">シェル実行 (/shell)</option>
                 <option value="lifecycle">ON/OFF・承認・停止</option>
@@ -520,23 +529,21 @@
               <button id="btnRefreshAudit" class="btn">更新</button>
             </div>
           </div>
-          <div class="card">
-            <div class="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>時刻</th>
-                    <th>種別</th>
-                    <th>サービス</th>
-                    <th>操作 / パス</th>
-                    <th>状態</th>
-                    <th>トークン / ユーザー</th>
-                    <th>詳細</th>
-                  </tr>
-                </thead>
-                <tbody id="auditRows"></tbody>
-              </table>
-            </div>
+          <div class="card audit-card">
+            <table aria-label="監査ログ">
+              <thead>
+                <tr>
+                  <th scope="col">時刻</th>
+                  <th scope="col">種別</th>
+                  <th scope="col">サービス</th>
+                  <th scope="col">操作 / パス</th>
+                  <th scope="col">状態</th>
+                  <th scope="col">トークン / ユーザー</th>
+                  <th scope="col">詳細</th>
+                </tr>
+              </thead>
+              <tbody id="auditRows"></tbody>
+            </table>
           </div>
         </section>
       </main>

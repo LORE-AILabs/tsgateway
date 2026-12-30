@@ -7,13 +7,15 @@ const html = fs.readFileSync("ui/index.html", "utf8");
 const elements = new Map();
 for (const [tag, id] of html.matchAll(/<[^>]*\bid="([^"]+)"[^>]*>/g)) {
   elements.set(id, Object.assign(new EventTarget(), {
-    id, dataset: {}, closest() { return this; }, matches() { return false; },
+    id, value: "", dataset: {}, closest() { return this; }, matches() { return false; },
     max: tag.match(/max="(\d+)"/)?.[1],
     classList: { add() {}, remove() {}, toggle() {} },
   }));
 }
 const getElementById = (id) => elements.get(id);
-let click;
+let click, poll;
+const pendingStatus = [];
+const saved = [];
 let confirmed = false;
 const prompts = [];
 const issued = [];
@@ -25,12 +27,23 @@ const scoped = [
 ];
 
 async function test() {
+  let pollStarted = false;
   vm.runInNewContext(fs.readFileSync("ui/app.js", "utf8"), {
     document: { getElementById, addEventListener(type, fn) { if (type === "click") click = fn; } },
     window: new EventTarget(), location: { hash: "" }, sessionStorage: { getItem: () => "proof" },
-    AbortController, URLSearchParams, setInterval() {}, setTimeout() {}, clearTimeout() {},
+    AbortController, URLSearchParams, setInterval(fn) { poll = fn; }, setTimeout() {}, clearTimeout() {},
     confirm(message) { prompts.push(message); return confirmed; },
     async fetch(path, options) {
+      if (path === "/api/status" && pollStarted) {
+        return new Promise((resolve) => pendingStatus.push((snapshot) =>
+          resolve({ ok: true, json: async () => ({ snapshot }) })));
+      }
+      if (path === "/api/shell/config" && options.method === "POST") {
+        saved.push(JSON.parse(options.body));
+      }
+      if (options.method === "POST" && path !== "/api/tokens/scoped/create") {
+        return { ok: true, json: async () => ({ snapshot: { shell: {} } }) };
+      }
       if (path === "/api/status") return { ok: true, json: async () => ({ snapshot: {
         pending_manage_request: { id: "manage" },
         shell: { config: { enabled: true }, active_transfers: 1, pending_request: { id: "shell" } },
@@ -73,6 +86,48 @@ async function test() {
   assert.deepEqual([...list.matchAll(/class="badge (?:red|green|amber)">([^<]+)/g)].map((m) => m[1]),
     ["期限切れ", "失効済", "有効", "有効"]);
   assert.equal(getElementById("tokStatShellExec").textContent, "有効 2件");
+
+  pollStarted = true;
+  poll();
+  await click({ target: { closest: () => ({ matches: () => false, dataset: { rejectManage: "manage" } }) } });
+  const card = getElementById("pendingManageCard");
+  assert.equal(card.innerHTML, "");
+  pendingStatus.shift()({ pending_manage_request: { id: "old" } });
+  await flush();
+  assert.equal(card.innerHTML, "");
+  assert.equal(pendingStatus.length, 1);
+  pendingStatus.shift()({ pending_manage_request: { id: "new" } });
+  await flush();
+  assert.match(card.innerHTML, /data-approve-manage="new"/);
+
+  const fields = [
+    ["sCmdTimeout", "command_timeout_seconds", 600],
+    ["sMaxBg", "max_background_processes", 16],
+    ["sReqTTL", "request_ttl_minutes", 30],
+    ["sRetention", "transcript_retention_days", 3650],
+  ];
+  const save = () => click({ target: getElementById("btnSaveShellCfg") });
+  for (const [id] of fields) getElementById(id).value = "1";
+  for (const [id, , max] of fields) {
+    for (const value of ["", " ", "0.5", "1.5", "-1", "+1", "1e2", "12abc", "2562048", String(max + 1)]) {
+      getElementById(id).value = value;
+      getElementById("toast").textContent = "";
+      await save();
+      assert.equal(saved.length, 0, `${id}: ${value}`);
+      assert.ok(getElementById("toast").textContent.includes(`0〜${max}`));
+    }
+    getElementById(id).value = "1";
+  }
+  for (const boundary of [0, 1, "max"]) {
+    for (const [id, , max] of fields) {
+      getElementById(id).value = String(boundary === "max" ? max : boundary);
+    }
+    await save();
+    await flush();
+    assert.equal(saved.length, 1);
+    const config = saved.pop();
+    for (const [, key, max] of fields) assert.equal(config[key], boundary === "max" ? max : boundary);
+  }
 }
 
 test().catch((err) => {

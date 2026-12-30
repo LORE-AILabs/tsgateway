@@ -7,6 +7,7 @@
   let csrfToken = "";
   let unlocked = false;
   let pollTimer;
+  let statusGeneration = 0;
   let currentSnap = null;
   let tokenReadiness = { manage_approver: 0, shell_approver: 0, shell_exec: 0 };
 
@@ -23,7 +24,7 @@
     if (!unlocked) return;
     const el = $("toast");
     el.textContent = msg;
-    el.className = "toast" + (kind === "err" ? " err" : kind === "ok" ? " ok" : "");
+    el.className = "toast " + kind;
     clearTimeout(el._timer);
     el._timer = setTimeout(() => el.classList.add("hidden"), kind === "err" ? 5000 : 3500);
   }
@@ -94,11 +95,17 @@
     const headers = { "X-TG-Admin-Session": sessionProof };
     const opts = { method, headers, signal };
     if (method !== "GET") {
+      statusGeneration++;
       headers["Content-Type"] = "application/json";
       headers["X-CSRF-Token"] = csrfToken;
       opts.body = JSON.stringify(body || {});
     }
-    return send(path, opts);
+    try {
+      return await send(path, opts);
+    } finally {
+      // Also invalidate polls started while the mutation was in flight.
+      if (method !== "GET") statusGeneration++;
+    }
   }
 
   function reportError(err) {
@@ -160,7 +167,9 @@
 
   function switchTab(tabName) {
     document.querySelectorAll(".nav-item").forEach((b) => {
-      b.classList.toggle("active", b.dataset.tab === tabName);
+      const active = b.dataset.tab === tabName;
+      b.classList.toggle("active", active);
+      b.ariaCurrent = active ? "page" : null;
     });
     document.querySelectorAll(".panel").forEach((p) => {
       p.classList.toggle("active", p.id === "tab-" + tabName);
@@ -181,7 +190,7 @@
       </div>
       <div class="token-reveal-note">${esc(note)}</div>
       <div class="token-copy-row">
-        <input type="text" readonly class="mono" value="${esc(plaintext)}">
+        <input type="text" readonly class="mono" aria-label="${esc(title)}" value="${esc(plaintext)}">
         <button class="btn primary sm" data-copy-token="${esc(plaintext)}">トークンをコピー</button>
       </div>`;
   }
@@ -212,11 +221,15 @@
     const stopping = sh.unconfirmed_stop_count > 0 || (!sh.enabled && sh.active_transfers > 0);
     if (sh.enabled || stopping || sh.load_error) {
       dot.className = "status-dot red";
+      dot.title = stopping ? "/shell 停止未確認" : sh.load_error ? "shell.json エラー" : "/shell ON";
     } else if (snap.remote_config_enabled || snap.pending_manage_request || sh.pending_request) {
       dot.className = "status-dot amber";
+      dot.title = snap.remote_config_enabled ? "/manage ON" : "承認待ち";
     } else {
       dot.className = "status-dot";
+      dot.title = "/manage OFF · /shell OFF";
     }
+    dot.ariaLabel = dot.title;
 
     // Sidebar badges
     const pendingTotal = (snap.pending_manage_request ? 1 : 0) + (sh.pending_request ? 1 : 0);
@@ -344,12 +357,12 @@
     } else {
       rBadge.className = "badge";
       rBadge.textContent = "OFF";
-      rBtn.className = "btn";
+      rBtn.className = "btn primary";
       rBtn.textContent = "設定受付を ON にする";
     }
     $("manageReadiness").innerHTML = `
-      <span class="readiness-pill ok">✓ PC ローカル切替対応</span>
-      <span class="readiness-pill ${manageAppReady ? "ok" : ""}">${manageAppReady ? "✓ iPhone 承認トークン発行済" : "iPhone 承認トークン未発行 (任意)"}</span>`;
+      <span class="readiness-pill ok"><span>✓</span> PC ローカル切替対応</span>
+      <span class="readiness-pill ${manageAppReady ? "ok" : ""}"><span>${manageAppReady ? "✓" : "–"}</span> ${manageAppReady ? "iPhone 承認トークン発行済" : "iPhone 承認トークン未発行 (任意)"}</span>`;
     $("btnJumpManageToken").classList.toggle("hidden", manageAppReady);
 
     // /shell Gate card on Dashboard
@@ -370,10 +383,10 @@
     sKill.classList.toggle("hidden", sActiveTotal === 0);
 
     $("shellReadiness").innerHTML = `
-      <span class="readiness-pill ${step1Done ? "ok" : ""}">${step1Done ? "✓" : "1."} 標準ユーザー</span>
-      <span class="readiness-pill ${step2Done ? "ok" : ""}">${step2Done ? "✓" : "2."} 資格情報</span>
-      <span class="readiness-pill ${step3Done ? "ok" : "warn"}">${step3Done ? "✓" : "3."} オプトイン</span>
-      <span class="readiness-pill ${execReady ? "ok" : "warn"}">${execReady ? "✓" : "4."} Muse トークン</span>`;
+      <span class="readiness-pill ${step1Done ? "ok" : ""}"><span>${step1Done ? "✓" : "1"}</span> 標準ユーザー</span>
+      <span class="readiness-pill ${step2Done ? "ok" : ""}"><span>${step2Done ? "✓" : "2"}</span> 資格情報</span>
+      <span class="readiness-pill ${step3Done ? "ok" : "warn"}"><span>${step3Done ? "✓" : "3"}</span> オプトイン</span>
+      <span class="readiness-pill ${execReady ? "ok" : "warn"}"><span>${execReady ? "✓" : "4"}</span> Muse トークン</span>`;
 
     if (sh.enabled) {
       sBadge.className = "badge red";
@@ -421,6 +434,8 @@
     const step2 = !!sh.has_credentials;
     const step3 = !!c.enabled;
     const step4 = !!execReady;
+    // Multiple steps can need attention, but only one is current.
+    const firstIncomplete = [step1, step2, step3, step4].indexOf(false) + 1;
 
     const setStep = (idx, done, active, stateText) => {
       const chip = $("stepChip" + idx);
@@ -428,6 +443,7 @@
       const state = $("stepState" + idx);
       if (!chip) return;
       chip.className = "step-chip" + (done ? " done" : active ? " active" : "");
+      chip.ariaCurrent = idx === firstIncomplete ? "step" : null;
       num.textContent = done ? "✓" : String(idx);
       state.textContent = stateText;
     };
@@ -542,6 +558,14 @@
     setShellFormDirty(false);
   }
 
+  function readShellInteger(id, label) {
+    const { value, max } = $(id);
+    if (!/^\d+$/.test(value) || Number(value) > Number(max)) {
+      throw new Error(`${label}は 0〜${max} の整数で入力してください（0 は既定値）。`);
+    }
+    return Number(value);
+  }
+
   function readShellFormConfig(enabledOverride) {
     return {
       enabled: typeof enabledOverride === "boolean" ? enabledOverride : !!(savedShellCfg?.enabled),
@@ -550,10 +574,10 @@
       working_dir: $("sWorkDir").value,
       workdir_policy: $("sWorkDirPolicy").value,
       shell_binary: $("sBinary").value || "powershell.exe",
-      command_timeout_seconds: parseInt($("sCmdTimeout").value, 10) || 60,
-      max_background_processes: parseInt($("sMaxBg").value, 10) || 8,
-      request_ttl_minutes: parseInt($("sReqTTL").value, 10) || 15,
-      transcript_retention_days: parseInt($("sRetention").value, 10) || 90,
+      command_timeout_seconds: readShellInteger("sCmdTimeout", "単発コマンドタイムアウト"),
+      max_background_processes: readShellInteger("sMaxBg", "常駐プロセス上限"),
+      request_ttl_minutes: readShellInteger("sReqTTL", "未承認リクエスト失効"),
+      transcript_retention_days: readShellInteger("sRetention", "Transcript 保持日数"),
     };
   }
 
@@ -601,6 +625,16 @@
     return ({local: "ローカル", bearer: "通常経路・端末未検証", device_verified: "端末検証済み"})[source] || "経路不明";
   }
 
+  function transcriptBadge(r) {
+    const failure = r.transcript_incomplete ? "終了記録の保存失敗"
+      : r.output_incomplete ? "出力記録失敗"
+      : r.status === "failed" ? "失敗" : "";
+    const failed = failure || r.killed_reason || r.error || (r.exit_code && r.exit_code !== 0);
+    const color = failed ? "red" : r.completed ? "green" : "amber";
+    const label = failure || (r.completed ? `exit:${r.exit_code ?? "-"}` : "終了記録なし");
+    return `<span class="badge ${color}">${esc(label)}</span>`;
+  }
+
   function renderTranscriptList() {
     const q = ($("shellTranscriptFilter")?.value || "").trim().toLowerCase();
     const list = cachedTranscripts.filter((r) => {
@@ -614,7 +648,7 @@
           <div class="list-row-title">
             <span class="mono">${esc((r.started_at || "").replace("T", " ").slice(0, 19))}</span>
             <span class="badge ${r.mode === "background" ? "blue" : ""}">${esc(r.mode || "exec")}</span>
-            <span class="badge ${r.killed_reason || r.error || (r.exit_code && r.exit_code !== 0) ? "red" : r.completed ? "green" : "amber"}">${r.transcript_incomplete ? "終了記録の保存失敗" : r.output_incomplete ? "出力記録失敗" : r.status === "failed" ? "失敗" : r.completed ? `exit:${r.exit_code ?? "-"}` : "終了記録なし"}</span>
+            ${transcriptBadge(r)}
           </div>
           <div class="list-row-meta mono">${esc((r.script || "").replace(/\s+/g, " ").slice(0, 80))}</div>
         </div>
@@ -699,7 +733,9 @@
   }
 
   async function refreshStatus() {
+    const generation = statusGeneration;
     const data = await api("/api/status");
+    if (generation !== statusGeneration) return refreshStatus();
     renderSessionMetadata(data);
     renderSnapshot(data.snapshot, data.token_readiness);
   }
@@ -756,7 +792,7 @@
         </div>
         <div class="btn-row">
           ${!t.revoked ? `<button class="btn sm danger" data-revoke-tok="${esc(t.id)}">失効</button>` : ""}
-          <button class="btn sm ghost" data-del-tok="${esc(t.id)}">削除</button>
+          <button class="btn sm ghost danger" data-del-tok="${esc(t.id)}">削除</button>
         </div>
       </div>`).join("") || '<div class="empty-state">スコープ付きトークンは未発行です。</div>';
   }
@@ -770,13 +806,13 @@
     });
     $("auditRows").innerHTML = rows.map((ev) => `
       <tr>
-        <td class="mono">${esc((ev.ts || "").replace("T", " ").slice(0, 19))}</td>
-        <td><span class="badge ${ev.kind === "auth_denied" || ev.kind === "exposure" ? "red" : ev.kind === "shell" ? "amber" : ""}">${esc(ev.kind)}</span></td>
-        <td>${esc(ev.service || "-")}</td>
-        <td class="mono">${esc(ev.action || `${ev.method || ""} ${ev.path || ""}`)}</td>
-        <td>${ev.status ? `${ev.status} ${esc(ev.error || "")}` : esc(ev.error || "-")}</td>
-        <td>${esc([ev.token, ev.tailscale_user].filter(Boolean).join(" / ") || "-")}</td>
-        <td>${esc(ev.detail || (ev.shell_workdir ? JSON.stringify(ev.shell_workdir) : ev.latency_ms ? ev.latency_ms + "ms" : ""))}</td>
+        <td data-label="時刻" class="mono">${esc((ev.ts || "").replace("T", " ").slice(0, 19))}</td>
+        <td data-label="種別"><span class="badge ${ev.kind === "auth_denied" || ev.kind === "exposure" ? "red" : ev.kind === "shell" ? "amber" : ""}">${esc(ev.kind)}</span></td>
+        <td data-label="サービス">${esc(ev.service || "-")}</td>
+        <td data-label="操作 / パス" class="mono">${esc(ev.action || `${ev.method || ""} ${ev.path || ""}`)}</td>
+        <td data-label="状態">${ev.status ? `${ev.status} ${esc(ev.error || "")}` : esc(ev.error || "-")}</td>
+        <td data-label="トークン / ユーザー">${esc([ev.token, ev.tailscale_user].filter(Boolean).join(" / ") || "-")}</td>
+        <td data-label="詳細">${esc(ev.detail || (ev.shell_workdir ? JSON.stringify(ev.shell_workdir) : ev.latency_ms ? ev.latency_ms + "ms" : ""))}</td>
       </tr>`).join("") || '<tr><td colspan="7" class="muted">該当するログはありません。</td></tr>';
   }
 

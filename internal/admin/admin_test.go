@@ -6,6 +6,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"os/exec"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -332,4 +333,29 @@ func TestMasterRecoveryWarningUntilRotation(t *testing.T) {
 		t.Fatal(err)
 	}
 	check(false)
+}
+
+func TestAdminPendingCardLayout(t *testing.T) {
+	data, err := os.ReadFile("ui/style.css")
+	if err != nil {
+		t.Fatal(err)
+	}
+	css := regexp.MustCompile(`(?s)/\*.*?\*/`).ReplaceAllString(string(data), "")
+	for selector, declarations := range map[string][]string{
+		".pending-card":                {"flex-direction: column", "align-items: stretch"},
+		".pending-card > :first-child": {"flex: 0 1 auto", "min-width: 0"},
+		".pending-card .btn-row":       {"align-self: flex-end"},
+	} {
+		rule := regexp.MustCompile(`(?m)^\s*` + regexp.QuoteMeta(selector) + `\s*\{([^{}]*)\}`)
+		match := rule.FindStringSubmatch(css)
+		if match == nil {
+			t.Errorf("missing CSS rule %s", selector)
+			continue
+		}
+		for _, declaration := range declarations {
+			if !strings.Contains(match[1], declaration+";") {
+				t.Errorf("%s missing %q", selector, declaration)
+			}
+		}
+	}
 }
